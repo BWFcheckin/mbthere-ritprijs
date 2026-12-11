@@ -194,6 +194,14 @@ footer button{appearance:none;background:none;border:0;color:var(--muted);font:i
       <div id="tarGrid"></div>
       <button class="btn" id="tarSave" type="button" style="margin-top:16px">Tarieven opslaan</button>
       <div class="status" id="tarStatus"></div>
+      <h3>Vaste prijzen BWF-shuttle</h3>
+      <div class="hint">Vaste prijs per rit, inclusief btw. Gasten zien dit bedrag bij de vaste routes.</div>
+      <div id="bwfGrid"></div>
+      <h3>WhatsApp-nummer</h3>
+      <div class="hint">Hierop komen de boekingen binnen. Met landcode en zonder + of spaties, bijv. 31612345678.</div>
+      <div id="waGrid"></div>
+      <button class="btn" id="bwfSave" type="button" style="margin-top:16px">Vaste prijzen en nummer opslaan</button>
+      <div class="status" id="bwfStatus"></div>
       <button class="btn ghost" id="mClose" type="button">Sluiten</button>
     </div>
   </div>
@@ -256,16 +264,24 @@ function pasTarievenToe(json) {
     ['instap', 'perKm', 'minimum'].forEach(f => { const v = Number(n[f]); if (isFinite(v) && v >= 0) CONFIG.tarieven[k][f] = v; });
   });
 }
+function pasBwfToe(json) {
+  let obj;
+  try { obj = typeof json === 'string' ? JSON.parse(json) : json; } catch (e) { return; }
+  if (!obj) return;
+  CONFIG.bwfRoutes.forEach(r => { const v = Number(obj.routes && obj.routes[r.id]); if (isFinite(v) && v > 0 && v <= 1000) r.prijs = v; });
+  if (obj.whatsapp && /^[0-9]{9,15}$/.test(String(obj.whatsapp))) CONFIG.whatsapp = String(obj.whatsapp);
+}
 async function loadActief() {
   const p = new URLSearchParams(location.search).get('tarief');
   let gekozen = null;
   if (sb().url) {
     try {
-      const r = await fetch(`${sb().url}/rest/v1/mbthere_instellingen?select=sleutel,waarde&sleutel=in.(actief_tarief,tarieven)`,
+      const r = await fetch(`${sb().url}/rest/v1/mbthere_instellingen?select=sleutel,waarde&sleutel=in.(actief_tarief,tarieven,bwf)`,
         { headers: { apikey: sb().anonKey, Authorization: `Bearer ${sb().anonKey}` } });
       const rows = await r.json();
       if (Array.isArray(rows)) rows.forEach(x => {
         if (x.sleutel === 'tarieven') pasTarievenToe(x.waarde);
+        if (x.sleutel === 'bwf') pasBwfToe(x.waarde);
         if (x.sleutel === 'actief_tarief' && CONFIG.tarieven[x.waarde]) gekozen = x.waarde;
       });
     } catch (e) { /* val terug op standaardwaarden */ }
@@ -535,6 +551,33 @@ async function slaTarievenOp() {
   } catch (e) { st.style.color = 'var(--err)'; st.textContent = 'Opslaan is niet gelukt. Voer eerst het SQL-bestand voor de tarieven uit in Supabase, of probeer het opnieuw.'; }
   finally { $('tarSave').disabled = false; }
 }
+function renderBwfEdit() {
+  $('bwfGrid').innerHTML = `<div class="row2">` + CONFIG.bwfRoutes.map(r =>
+    `<div><label>${r.van} → ${r.naar} (€)</label><input type="text" inputmode="decimal" autocomplete="off" data-r="${r.id}" value="${bedrag(r.prijs)}"></div>`).join('') + `</div>`;
+  $('waGrid').innerHTML = `<label>WhatsApp-nummer</label><input type="text" inputmode="numeric" autocomplete="off" id="waInp" value="${CONFIG.whatsapp}">`;
+  $('bwfStatus').textContent = '';
+}
+async function slaBwfOp() {
+  const st = $('bwfStatus'); st.style.color = 'var(--err)';
+  const routes = {}; let fout = '';
+  $('bwfGrid').querySelectorAll('input').forEach(inp => {
+    const v = parseFloat(inp.value.trim().replace(',', '.'));
+    if (!isFinite(v) || v <= 0 || v > 1000) fout = 'Controleer de prijzen: gebruik bedragen groter dan 0 en maximaal 1000.';
+    routes[inp.dataset.r] = Math.round(v * 100) / 100;
+  });
+  const wa = $('waInp').value.replace(/[\s+\-()]/g, '');
+  if (!fout && !/^[0-9]{9,15}$/.test(wa)) fout = 'Vul het WhatsApp-nummer in met landcode, bijv. 31612345678 (dus niet beginnen met 0).';
+  if (!fout && /^0/.test(wa)) fout = 'Begin het nummer met de landcode (bijv. 31…), niet met 0.';
+  if (fout) { st.textContent = fout; return; }
+  $('bwfSave').disabled = true; st.style.color = 'var(--muted)'; st.textContent = 'Bezig met opslaan…';
+  try {
+    const obj = { routes, whatsapp: wa };
+    const res = await rpc('zet_bwf', { p_pin: chauffeurPin, p_waarde: JSON.stringify(obj) });
+    if (res === 'ok') { pasBwfToe(obj); renderBwfEdit(); bouwRoutes(); if (bwfKeuze !== 'adres') toonBwf(); ververs(); st.style.color = 'var(--ok)'; st.textContent = 'Opgeslagen voor alle gasten.'; }
+    else { st.style.color = 'var(--err)'; st.textContent = res === 'pin' ? 'Pincode niet (meer) geldig. Log uit en probeer opnieuw.' : 'Deze waarden zijn niet toegestaan.'; }
+  } catch (e) { st.style.color = 'var(--err)'; st.textContent = 'Opslaan is niet gelukt. Voer eerst het SQL-bestand voor stap 3 uit in Supabase, of probeer het opnieuw.'; }
+  finally { $('bwfSave').disabled = false; }
+}
 function ververs() {
   $('drvBar').hidden = !chauffeurModus;
   $('drvTxt').textContent = `Chauffeursmodus · actief tarief: ${CONFIG.tarieven[actief].naam}`;
@@ -595,7 +638,7 @@ function modus(m) {
   toonLink(); window.addEventListener('hashchange', toonLink);
   $('chauffeurBtn').addEventListener('click', () => {
     $('ov').hidden = false; $('pinErr').textContent = '';
-    if (chauffeurModus) { $('mLogin').hidden = true; $('mPanel').hidden = false; $('mStatus').textContent = ''; vulChauffeur(); renderTar(); }
+    if (chauffeurModus) { $('mLogin').hidden = true; $('mPanel').hidden = false; $('mStatus').textContent = ''; vulChauffeur(); renderTar(); renderBwfEdit(); }
     else { $('mLogin').hidden = false; $('mPanel').hidden = true; $('pin').value = ''; $('pin').focus(); }
   });
   const unlock = async () => {
@@ -604,11 +647,12 @@ function modus(m) {
     if (!pin) return;
     try {
       const ok = await rpc('controleer_pin', { p_pin: pin });
-      if (ok === true) { chauffeurPin = pin; chauffeurModus = true; $('mLogin').hidden = true; $('mPanel').hidden = false; $('mStatus').textContent = ''; vulChauffeur(); renderTar(); ververs(); }
+      if (ok === true) { chauffeurPin = pin; chauffeurModus = true; $('mLogin').hidden = true; $('mPanel').hidden = false; $('mStatus').textContent = ''; vulChauffeur(); renderTar(); renderBwfEdit(); ververs(); }
       else $('pinErr').textContent = 'Onjuiste pincode.';
     } catch (e) { $('pinErr').textContent = 'Kan de pincode nu niet controleren. Probeer het zo opnieuw.'; }
   };
   $('tarSave').addEventListener('click', slaTarievenOp);
+  $('bwfSave').addEventListener('click', slaBwfOp);
   $('drvOut').addEventListener('click', () => { chauffeurPin = ''; chauffeurModus = false; $('ov').hidden = true; ververs(); });
   $('pinOk').addEventListener('click', unlock);
   $('pin').addEventListener('keydown', e => { if (e.key === 'Enter') unlock(); });
