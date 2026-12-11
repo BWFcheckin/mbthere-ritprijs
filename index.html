@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MBThere Taxi – Ritprijs berekenen</title>
+<meta name="description" content="Bereken direct de ritprijs van MBThere Taxi of boek de vaste-prijs shuttle van Bed & Wellness Flevoland.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* =====================================================================
+   INSTELLINGEN – alles wat je wilt aanpassen staat in het blok CONFIG
+   onderaan in het <script>. Hier alleen de opmaak.
+   ===================================================================== */
+:root{
+  --bg:#463d39; --card:#554d48; --card2:#5f5651; --line:rgba(255,255,255,.10);
+  --gold:#bb9c47; --gold-d:#a3862f; --text:#f3ede5; --muted:#b9aea5; --err:#ffb4a8; --ok:#9fd8a5;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--text);font-family:'DM Sans',system-ui,-apple-system,Segoe UI,Roboto,sans-serif;line-height:1.5}
+.wrap{max-width:1080px;margin:0 auto;padding:48px 20px 40px}
+.eyebrow{text-align:center;color:var(--gold);letter-spacing:.22em;font-size:.8rem;font-weight:500;text-transform:uppercase}
+h1{font-family:'Cormorant Garamond',Georgia,serif;font-weight:500;font-size:clamp(2.1rem,5vw,3.2rem);text-align:center;margin:.25em 0 .3em}
+.lead{max-width:640px;margin:0 auto 28px;text-align:center;color:var(--muted)}
+.modes{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-bottom:26px}
+.mode{appearance:none;border:1px solid var(--line);background:transparent;color:var(--text);padding:12px 22px;border-radius:12px;font:inherit;font-weight:500;cursor:pointer;transition:.2s}
+.mode[aria-pressed="true"]{background:var(--gold);border-color:var(--gold);color:#2b2420;font-weight:700}
+.mode:not([aria-pressed="true"]):hover{border-color:var(--gold)}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:22px;box-shadow:0 20px 50px rgba(0,0,0,.25);display:grid;grid-template-columns:1.1fr .9fr;overflow:hidden}
+.panel[hidden]{display:none}
+.col{padding:30px}
+.col.res{background:var(--card2);border-left:1px solid var(--line)}
+label{display:block;font-size:.82rem;color:var(--muted);margin:16px 0 6px;letter-spacing:.04em}
+label:first-child{margin-top:0}
+input,select,textarea{width:100%;background:rgba(0,0,0,.18);border:1px solid var(--line);color:var(--text);padding:13px 14px;border-radius:12px;font:inherit;font-size:1rem}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--gold);outline-offset:1px}
+select option{color:#222}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.ac{position:relative}
+.sugg{position:absolute;left:0;right:0;top:100%;z-index:20;margin:4px 0 0;padding:4px;list-style:none;background:#3a322e;border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 30px rgba(0,0,0,.4);max-height:260px;overflow:auto}
+.sugg li{padding:10px 12px;border-radius:8px;cursor:pointer;font-size:.95rem}
+.sugg li:hover,.sugg li.on{background:rgba(187,156,71,.22)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chip{appearance:none;border:1px solid var(--line);background:transparent;color:var(--muted);font:inherit;font-size:.78rem;padding:4px 10px;border-radius:99px;cursor:pointer}
+.chip:hover{color:var(--text);border-color:var(--gold)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;width:100%;margin-top:22px;padding:15px 20px;border:0;border-radius:12px;background:var(--gold);color:#2b2420;font:inherit;font-weight:700;letter-spacing:.14em;text-transform:uppercase;font-size:.9rem;cursor:pointer;text-decoration:none;transition:.2s}
+.btn:hover{background:var(--gold-d)}
+.btn[disabled]{opacity:.6;cursor:wait}
+.btn.ghost{background:transparent;border:1px solid var(--gold);color:var(--gold)}
+.btn.ghost:hover{background:rgba(187,156,71,.15)}
+.err{color:var(--err);font-size:.9rem;margin-top:12px;min-height:1.2em}
+.empty{color:var(--muted);text-align:center;padding:40px 10px}
+.badge{display:inline-block;font-size:.72rem;letter-spacing:.14em;text-transform:uppercase;padding:4px 10px;border-radius:99px;border:1px solid var(--gold);color:var(--gold)}
+.price{font-family:'Cormorant Garamond',Georgia,serif;font-size:3.6rem;line-height:1;margin:14px 0 4px}
+.sub{color:var(--muted);font-size:.85rem}
+.lines{margin:18px 0 0;padding:0;list-style:none;border-top:1px solid var(--line)}
+.lines li{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--line);font-size:.93rem}
+.lines li span:first-child{color:var(--muted)}
+.note{font-size:.78rem;color:var(--muted);margin-top:14px}
+.routes{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.route{appearance:none;text-align:left;border:1px solid var(--line);background:rgba(0,0,0,.14);color:var(--text);padding:14px 16px;border-radius:14px;font:inherit;cursor:pointer;transition:.2s}
+.route small{display:block;color:var(--muted);font-size:.78rem}
+.route b{display:block;font-size:1.35rem;color:var(--gold);font-family:'Cormorant Garamond',Georgia,serif;font-weight:600}
+.route[aria-pressed="true"]{border-color:var(--gold);background:rgba(187,156,71,.18)}
+footer{text-align:center;margin-top:26px;color:var(--muted);font-size:.8rem}
+footer button{appearance:none;background:none;border:0;color:var(--muted);font:inherit;text-decoration:underline;cursor:pointer;padding:4px}
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:20px;z-index:50}
+.ov[hidden]{display:none}
+.modal{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:26px;max-width:460px;width:100%}
+.modal h2{font-family:'Cormorant Garamond',Georgia,serif;font-weight:600;margin:0 0 6px;font-size:1.7rem}
+.opt{display:flex;gap:12px;align-items:flex-start;padding:14px;border:1px solid var(--line);border-radius:12px;margin-top:10px;cursor:pointer}
+.opt input{width:22px;height:22px;margin:2px 0 0;accent-color:var(--gold);flex:none}
+.opt b{display:block}
+.opt span{color:var(--muted);font-size:.85rem}
+.status{font-size:.85rem;margin-top:12px;min-height:1.2em;color:var(--ok)}
+.hint{font-size:.78rem;color:var(--muted)}
+#bwfAdres{margin-top:20px}
+.drvbar{display:flex;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap;margin:0 auto 20px;padding:10px 16px;max-width:720px;border:1px solid var(--gold);border-radius:12px;background:rgba(187,156,71,.14);font-size:.9rem}
+.drvbar[hidden]{display:none}
+.drvbar button{appearance:none;background:none;border:1px solid var(--gold);color:var(--gold);border-radius:8px;padding:4px 12px;font:inherit;font-size:.82rem;cursor:pointer}
+.tar{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px;border:1px solid var(--line);border-radius:12px;margin-top:10px}
+.tar.on{border-color:var(--gold);background:rgba(187,156,71,.14)}
+.tar small{display:block;color:var(--muted);font-size:.78rem}
+.tar .tp{font-family:'Cormorant Garamond',Georgia,serif;font-size:1.5rem;white-space:nowrap}
+.tar button{appearance:none;margin-top:6px;border:1px solid var(--gold);background:transparent;color:var(--gold);border-radius:8px;padding:3px 10px;font:inherit;font-size:.78rem;cursor:pointer}
+@media (max-width:820px){.panel{grid-template-columns:1fr}.col.res{border-left:0;border-top:1px solid var(--line)}.col{padding:22px}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="eyebrow">Premium vervoer</div>
+  <h1>Shuttle &amp; Taxi Service</h1>
+  <p class="lead">Vul je ophaal- en bestemmingsadres in en zie direct wat je rit kost. Of kies de vaste-prijs shuttle van Bed &amp; Wellness Flevoland.</p>
+
+  <div class="drvbar" id="drvBar" hidden><span id="drvTxt"></span><button type="button" id="drvOut">Uitloggen</button></div>
+
+  <div class="modes" role="group" aria-label="Kies een dienst">
+    <button class="mode" id="modeTaxi" aria-pressed="true" type="button">MBThere Taxi · ritprijs berekenen</button>
+    <button class="mode" id="modeBwf" aria-pressed="false" type="button">Bed &amp; Wellness Flevoland · Shuttle</button>
+  </div>
+
+  <!-- ======================= TAXI ======================= -->
+  <section class="panel" id="panelTaxi">
+    <div class="col">
+      <label for="van">Ophaaladres</label>
+      <div class="ac"><input id="van" type="text" autocomplete="off" placeholder="Straat + huisnummer, plaats" aria-autocomplete="list"><ul class="sugg" id="suggVan" hidden></ul></div>
+      <div class="chips" data-for="van"></div>
+
+      <label for="naar">Bestemming</label>
+      <div class="ac"><input id="naar" type="text" autocomplete="off" placeholder="Straat + huisnummer, plaats" aria-autocomplete="list"><ul class="sugg" id="suggNaar" hidden></ul></div>
+      <div class="chips" data-for="naar"></div>
+
+      <div class="row2">
+        <div><label for="tDatum">Datum</label><input id="tDatum" type="date"></div>
+        <div><label for="tTijd">Tijd</label><input id="tTijd" type="time"></div>
+      </div>
+      <label for="tPers">Aantal personen</label>
+      <select id="tPers"><option>1</option><option>2</option><option>3</option><option>4</option></select>
+      <div class="hint" style="margin-top:6px">Meer dan 4 personen? Neem contact met ons op voor een passend voertuig.</div>
+
+      <button class="btn" id="calc" type="button">Bereken ritprijs</button>
+      <div class="err" id="tErr" role="alert"></div>
+    </div>
+    <div class="col res" id="tRes" aria-live="polite">
+      <div class="empty">Je ritprijs verschijnt hier zodra je beide adressen hebt ingevuld.</div>
+    </div>
+  </section>
+
+  <!-- ======================= BWF SHUTTLE ======================= -->
+  <section class="panel" id="panelBwf" hidden>
+    <div class="col">
+      <label style="margin-top:0">Kies je rit · vaste prijs</label>
+      <div class="routes" id="routes"></div>
+
+      <div id="bwfAdres" hidden>
+        <label for="bvan">Ophaaladres</label>
+        <div class="ac"><input id="bvan" type="text" autocomplete="off" placeholder="Straat + huisnummer, plaats" aria-autocomplete="list"><ul class="sugg" id="suggBvan" hidden></ul></div>
+        <div class="chips" data-for="bvan"></div>
+        <label for="bnaar">Bestemming</label>
+        <div class="ac"><input id="bnaar" type="text" autocomplete="off" placeholder="Straat + huisnummer, plaats" aria-autocomplete="list"><ul class="sugg" id="suggBnaar" hidden></ul></div>
+        <div class="chips" data-for="bnaar"></div>
+        <button class="btn" id="bcalc" type="button" style="margin-top:16px">Bereken ritprijs</button>
+        <div class="err" id="bErr" role="alert"></div>
+      </div>
+
+      <label for="bNaam">Naam</label>
+      <input id="bNaam" type="text" autocomplete="name">
+      <div class="row2">
+        <div><label for="bDatum">Datum</label><input id="bDatum" type="date"></div>
+        <div><label for="bTijd">Tijd</label><input id="bTijd" type="time"></div>
+      </div>
+      <div class="row2">
+        <div><label for="bPers">Aantal personen</label><select id="bPers"><option>1</option><option>2</option><option>3</option><option>4</option></select></div>
+        <div><label for="bVlucht">Vluchtnummer (optioneel)</label><input id="bVlucht" type="text" placeholder="bijv. KL1234"></div>
+      </div>
+      <label for="bOpm">Opmerking (optioneel)</label>
+      <input id="bOpm" type="text" placeholder="bijv. extra bagage, kinderzitje">
+    </div>
+    <div class="col res" id="bRes" aria-live="polite"></div>
+  </section>
+
+  <footer>
+    Alle prijzen zijn inclusief btw en vooraf vastgelegd. <button type="button" id="chauffeurBtn">Chauffeur</button>
+  </footer>
+</div>
+
+<!-- ======================= CHAUFFEURSMODUS ======================= -->
+<div class="ov" id="ov" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="mTitle">
+    <h2 id="mTitle">Chauffeur</h2>
+    <div id="mLogin">
+      <div class="sub">Vul je pincode in om het tarief te kiezen.</div>
+      <label for="pin">Pincode</label>
+      <input id="pin" type="password" inputmode="numeric" autocomplete="off">
+      <button class="btn" id="pinOk" type="button">Ontgrendelen</button>
+      <div class="err" id="pinErr"></div>
+    </div>
+    <div id="mPanel" hidden>
+      <div class="sub">Vink aan welk tarief je wilt aanhouden. Gasten zien direct de prijs volgens jouw keuze.</div>
+      <label class="opt"><input type="checkbox" id="cStandaard"><div><b></b><span></span></div></label>
+      <label class="opt"><input type="checkbox" id="cKorting"><div><b></b><span></span></div></label>
+      <div class="status" id="mStatus"></div>
+      <button class="btn ghost" id="mClose" type="button">Sluiten</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* =====================================================================
+   CONFIG – hier pas je alles aan
+   ===================================================================== */
+const CONFIG = {
+  // WhatsApp-nummer van MBThere Taxi, internationaal, zonder + of spaties (bijv. 31612345678)
+  whatsapp: "31628182285",
+
+  // Tarieven, inclusief 9% btw. Prijs = max(minimum, instap + km × perKm), afgerond op €0,50.
+  tarieven: {
+    standaard: { naam: "Standaard tarief", instap: 6.50, perKm: 2.25, minimum: 15.00 },
+    korting:   { naam: "Kortingstarief",   instap: 5.00, perKm: 1.75, minimum: 12.50 }
+  },
+  standaardActief: "standaard",   // geldt zolang de chauffeur nog niets heeft gekozen
+
+  // Vaste prijzen Bed & Wellness Flevoland shuttle
+  bwfRoutes: [
+    { id: "s-alm", van: "Schiphol", naar: "Almere",   prijs: 55 },
+    { id: "s-lel", van: "Schiphol", naar: "Lelystad", prijs: 75 },
+    { id: "alm-s", van: "Almere",   naar: "Schiphol", prijs: 55 },
+    { id: "lel-s", van: "Lelystad", naar: "Schiphol", prijs: 75 }
+  ],
+
+  // Snelkeuzes onder de adresvelden (lat/lon weglaten = adres wordt opgezocht)
+  snelkeuzes: [
+    { label: "Schiphol Airport",   tekst: "Schiphol Airport, Schiphol", lat: 52.3105, lon: 4.7683 },
+    { label: "Suite Angie Almere", tekst: "De Specerij 5, Almere" },
+    { label: "Malina Lelystad",    tekst: "Birdielaan 4, Lelystad" }
+  ],
+
+  // Koppeling met Supabase: bewaart het gekozen tarief voor ALLE gasten en controleert de pincode van de
+  // chauffeur op de server. De pincode staat dus NIET in dit bestand. Zie mbthere-supabase.sql voor de
+  // eenmalige inrichting. Vul hier daarna de Project URL en de anon (public) key in.
+  // Zolang dit leeg is, is de Chauffeur-link verborgen en geldt het tarief bij "standaardActief".
+  supabase: { url: "https://iuyjvtlauktnjprbmbjj.supabase.co", anonKey: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Iml1eWp2dGxhdWt0bmpwcmJtYmpqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODM2NzMwNTIsImV4cCI6MjA5OTI0OTA1Mn0.6oAIz3rKMmD3BJ3phYw74hIP6wZ6eYLNAhjqVtB6ftE" }
+};
+
+/* =====================================================================
+   Hulpfuncties
+   ===================================================================== */
+const $ = (id) => document.getElementById(id);
+const eur = (n) => n.toLocaleString('nl-NL', { style: 'currency', currency: 'EUR' });
+const eur0 = (n) => n.toLocaleString('nl-NL', { style: 'currency', currency: 'EUR', minimumFractionDigits: Number.isInteger(n) ? 0 : 2 });
+const round50 = (n) => Math.round(n * 2) / 2;
+const PDOK = 'https://api.pdok.nl/bzk/locatieserver/search/v3_1';
+let actief = CONFIG.standaardActief;
+let chauffeurModus = false;
+
+/* ---------- actief tarief laden / bewaren ---------- */
+async function loadActief() {
+  const p = new URLSearchParams(location.search).get('tarief');
+  if (p && CONFIG.tarieven[p]) return p;
+  if (sb().url) {
+    try {
+      const r = await fetch(`${sb().url}/rest/v1/mbthere_instellingen?sleutel=eq.actief_tarief&select=waarde`,
+        { headers: { apikey: sb().anonKey, Authorization: `Bearer ${sb().anonKey}` } });
+      const j = await r.json();
+      if (j[0] && CONFIG.tarieven[j[0].waarde]) return j[0].waarde;
+    } catch (e) { /* val terug op standaard */ }
+  }
+  return CONFIG.standaardActief;
+}
+let chauffeurPin = '';   // alleen in het geheugen, tijdens het openstaan van het venster
+const sb = () => CONFIG.supabase;
+async function rpc(naam, body) {
+  const r = await fetch(`${sb().url}/rest/v1/rpc/${naam}`, {
+    method: 'POST',
+    headers: { apikey: sb().anonKey, Authorization: `Bearer ${sb().anonKey}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(body)
+  });
+  if (!r.ok) throw new Error('rpc ' + r.status);
+  return r.json();
+}
+async function saveActief(key) {
+  if (!sb().url) return 'lokaal';
+  try {
+    const res = await rpc('zet_tarief', { p_pin: chauffeurPin, p_tarief: key });
+    if (res === 'ok') { actief = key; return 'gedeeld'; }
+    return res === 'pin' ? 'pin' : 'fout';
+  } catch (e) { return 'fout'; }
+}
+
+/* ---------- prijs ---------- */
+function ritprijs(km, key) {
+  const t = CONFIG.tarieven[key];
+  const kmRond = Math.round(km * 10) / 10;
+  const kmDeel = kmRond * t.perKm;
+  const ruw = t.instap + kmDeel;
+  const minToegepast = ruw < t.minimum;
+  return { t, kmRond, kmDeel, ruw, minToegepast, totaal: round50(Math.max(ruw, t.minimum)) };
+}
+
+/* ---------- adres zoeken (PDOK Locatieserver) ---------- */
+const addr = { van: { lat: null, lon: null }, naar: { lat: null, lon: null }, bvan: { lat: null, lon: null }, bnaar: { lat: null, lon: null } };
+const parsePoint = (s) => { const m = /POINT\(([-\d.]+) ([-\d.]+)\)/.exec(s || ''); return m ? { lon: +m[1], lat: +m[2] } : null; };
+
+function setupAutocomplete(key, inputId, listId) {
+  const input = $(inputId), list = $(listId);
+  let timer, seq = 0, items = [], idx = -1;
+  const close = () => { clearTimeout(timer); seq++; list.hidden = true; list.innerHTML = ''; items = []; idx = -1; };
+  const choose = async (it) => {
+    input.value = it.weergavenaam; close();
+    try {
+      const r = await fetch(`${PDOK}/lookup?id=${encodeURIComponent(it.id)}&fl=id,weergavenaam,centroide_ll`);
+      const d = (await r.json()).response.docs[0];
+      const p = parsePoint(d && d.centroide_ll);
+      if (p) { addr[key] = p; }
+    } catch (e) { addr[key] = { lat: null, lon: null }; }
+  };
+  input.addEventListener('input', () => {
+    addr[key] = { lat: null, lon: null };
+    clearTimeout(timer);
+    const q = input.value.trim();
+    if (q.length < 3) { close(); return; }
+    timer = setTimeout(async () => {
+      const my = ++seq;
+      try {
+        const r = await fetch(`${PDOK}/suggest?q=${encodeURIComponent(q)}&rows=6&fq=type:(adres OR woonplaats OR weg)`);
+        const docs = (await r.json()).response.docs;
+        if (my !== seq) return;
+        items = docs; idx = -1;
+        list.innerHTML = '';
+        docs.forEach((d, i) => {
+          const li = document.createElement('li');
+          li.textContent = d.weergavenaam;
+          li.addEventListener('mousedown', (ev) => { ev.preventDefault(); choose(d); });
+          list.appendChild(li);
+        });
+        list.hidden = docs.length === 0;
+      } catch (e) { close(); }
+    }, 250);
+  });
+  input.addEventListener('keydown', (ev) => {
+    if (list.hidden) return;
+    const lis = [...list.children];
+    if (ev.key === 'ArrowDown') { idx = Math.min(idx + 1, lis.length - 1); ev.preventDefault(); }
+    else if (ev.key === 'ArrowUp') { idx = Math.max(idx - 1, 0); ev.preventDefault(); }
+    else if (ev.key === 'Enter' && idx >= 0) { ev.preventDefault(); choose(items[idx]); return; }
+    else if (ev.key === 'Escape') { close(); return; }
+    lis.forEach((l, i) => l.classList.toggle('on', i === idx));
+  });
+  input.addEventListener('blur', () => setTimeout(close, 120));
+}
+
+async function resolveAddr(key, inputId) {
+  if (addr[key].lat != null) return addr[key];
+  const q = $(inputId).value.trim();
+  if (!q) return null;
+  const r = await fetch(`${PDOK}/free?q=${encodeURIComponent(q)}&rows=1&fq=type:(adres OR woonplaats OR weg)&fl=id,weergavenaam,centroide_ll`);
+  const d = (await r.json()).response.docs[0];
+  const p = parsePoint(d && d.centroide_ll);
+  if (!p) return null;
+  addr[key] = p;
+  $(inputId).value = d.weergavenaam;
+  return p;
+}
+
+/* ---------- route (OSRM) met noodoplossing ---------- */
+async function getRoute(a, b) {
+  const url = `https://router.project-osrm.org/route/v1/driving/${a.lon},${a.lat};${b.lon},${b.lat}?overview=false`;
+  const r = await fetch(url);
+  const j = await r.json();
+  if (j.code !== 'Ok' || !j.routes || !j.routes[0]) throw new Error('geen route');
+  return { km: j.routes[0].distance / 1000, min: j.routes[0].duration / 60, geschat: false };
+}
+function schatting(a, b) {
+  const R = 6371, rad = (x) => x * Math.PI / 180;
+  const dLat = rad(b.lat - a.lat), dLon = rad(b.lon - a.lon);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLon / 2) ** 2;
+  const km = 2 * R * Math.asin(Math.sqrt(h)) * 1.3;
+  return { km, min: km / 70 * 60, geschat: true };
+}
+
+/* ---------- WhatsApp ---------- */
+const waLink = (txt) => `https://wa.me/${CONFIG.whatsapp}?text=${encodeURIComponent(txt)}`;
+const waIcon = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-12.6 7.4L3 20.5l1.6-5.2A8.5 8.5 0 1 1 21 11.5Z"/></svg>';
+
+/* ---------- datum/tijd tekst ---------- */
+function wanneer(dId, tId) {
+  const d = $(dId).value, t = $(tId).value;
+  if (!d && !t) return '';
+  const ds = d ? new Date(d + 'T12:00:00').toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long' }) : '';
+  return [ds, t ? t + ' uur' : ''].filter(Boolean).join(' om ');
+}
+
+/* =====================================================================
+   TAXI – berekenen en tonen
+   ===================================================================== */
+const RIT = {
+  taxi: { van: 'van', naar: 'naar', d: 'tDatum', t: 'tTijd', pers: 'tPers', btn: 'calc', err: 'tErr', res: 'tRes', wa: 'waTaxi', last: null,
+          intro: 'Hallo MBThere Taxi, ik wil graag een rit boeken.', extra: () => '', badge: (p) => p.t.naam },
+  bwf:  { van: 'bvan', naar: 'bnaar', d: 'bDatum', t: 'bTijd', pers: 'bPers', btn: 'bcalc', err: 'bErr', res: 'bRes', wa: 'waBwfAdres', last: null,
+          intro: 'Hallo, ik wil graag de Bed & Wellness Flevoland shuttle boeken.',
+          extra: () => ($('bNaam').value ? `Naam: ${$('bNaam').value}\n` : '') + ($('bVlucht').value ? `Vluchtnummer: ${$('bVlucht').value}\n` : '') + ($('bOpm').value ? `Opmerking: ${$('bOpm').value}\n` : ''),
+          badge: () => 'Bed &amp; Wellness Flevoland shuttle' }
+};
+async function berekenRit(k) {
+  const c = RIT[k], btn = $(c.btn), err = $(c.err);
+  err.textContent = '';
+  btn.disabled = true; btn.textContent = 'Bezig met berekenen…';
+  try {
+    let a, b;
+    try { a = await resolveAddr(c.van, c.van); b = await resolveAddr(c.naar, c.naar); }
+    catch (e) { err.textContent = 'Adres opzoeken lukt nu niet. Controleer je internetverbinding en probeer het opnieuw.'; return; }
+    if (!a || !b) { err.textContent = !a && !$(c.van).value.trim() ? 'Vul een ophaaladres in.' : !b && !$(c.naar).value.trim() ? 'Vul een bestemming in.' : 'We konden een van de adressen niet vinden. Probeer straat, huisnummer en plaats.'; return; }
+    let route;
+    try { route = await getRoute(a, b); } catch (e) { route = schatting(a, b); }
+    c.last = route;
+    toonRit(k);
+  } finally {
+    btn.disabled = false; btn.textContent = 'Bereken ritprijs';
+  }
+}
+const nl1 = (n) => n.toLocaleString('nl-NL');
+function toonRit(k) {
+  const c = RIT[k];
+  if (!c.last) return;
+  const r = c.last, p = ritprijs(r.km, actief);
+  const w = wanneer(c.d, c.t);
+  const msg = `${c.intro}\nVan: ${$(c.van).value}\nNaar: ${$(c.naar).value}\n` + (w ? `Wanneer: ${w}\n` : '') + `Personen: ${$(c.pers).value}\n` + c.extra() +
+    `Afstand: ca. ${nl1(p.kmRond)} km\nRitprijs: ${eur(p.totaal)}`;
+  const notitie = r.geschat
+    ? '<div class="note">De routedienst is even niet bereikbaar; de afstand is een schatting. De definitieve prijs bevestigen we bij je boeking.</div>'
+    : '<div class="note">Gebaseerd op de snelste route.</div>';
+  let badge, detail;
+  if (!chauffeurModus) {
+    // GAST: alleen afstand en eindprijs, geen tariefnamen of opbouw
+    badge = k === 'bwf' ? '<span class="badge">Bed &amp; Wellness Flevoland shuttle</span>' : '';
+    detail = `<ul class="lines"><li><span>Afstand</span><span>${nl1(p.kmRond)} km · ca. ${Math.max(1, Math.round(r.min))} min</span></li></ul>${notitie}`;
+  } else {
+    // CHAUFFEUR: opbouw, beide tarieven en keuze
+    badge = `<span class="badge">Chauffeursmodus · actief: ${p.t.naam}</span>`;
+    const rijen = Object.keys(CONFIG.tarieven).map(key => {
+      const q = ritprijs(r.km, key), on = key === actief;
+      return `<div class="tar${on ? ' on' : ''}"><div><b>${q.t.naam}</b>${on ? ' ✔ actief' : ''}<small>${eur(q.t.instap)} instap + ${nl1(q.kmRond)} km × ${eur(q.t.perKm)}${q.minToegepast ? ` (minimum ${eur(q.t.minimum)} toegepast)` : ''}</small>` +
+        `${on ? '' : `<button type="button" data-kies="${key}">Dit tarief aanhouden</button>`}</div><div class="tp">${eur(q.totaal)}</div></div>`;
+    }).join('');
+    detail = `<ul class="lines"><li><span>Afstand</span><span>${nl1(p.kmRond)} km · ca. ${Math.max(1, Math.round(r.min))} min</span></li></ul>${rijen}${notitie}`;
+  }
+  $(c.res).innerHTML = `
+    ${badge}
+    <div class="price">${eur(p.totaal)}</div>
+    <div class="sub">Vaste ritprijs, inclusief btw</div>
+    ${detail}
+    <a class="btn" id="${c.wa}" href="${waLink(msg.trim())}" target="_blank" rel="noopener">${waIcon} Boek je shuttle</a>`;
+  $(c.res).querySelectorAll('[data-kies]').forEach(btn => btn.addEventListener('click', () => kies(btn.dataset.kies)));
+}
+const bereken = () => berekenRit('taxi');
+const toonTaxi = () => toonRit('taxi');
+
+/* =====================================================================
+   BWF SHUTTLE – vaste prijzen
+   ===================================================================== */
+let bwfKeuze = CONFIG.bwfRoutes[0].id;
+function bouwRoutes() {
+  $('routes').innerHTML = CONFIG.bwfRoutes.map(r =>
+    `<button type="button" class="route" data-id="${r.id}" aria-pressed="${r.id === bwfKeuze}"><small>${r.van} → ${r.naar}</small><b>${eur0(r.prijs)}</b></button>`).join('') +
+    `<button type="button" class="route" data-id="adres" aria-pressed="${bwfKeuze === 'adres'}" style="grid-column:1/-1"><small>Ander adres? Bereken je prijs op afstand</small><b>Eigen adres invullen</b></button>`;
+  $('routes').querySelectorAll('.route').forEach(b => b.addEventListener('click', () => { bwfKeuze = b.dataset.id; bouwRoutes(); toonBwf(); }));
+  $('bwfAdres').hidden = bwfKeuze !== 'adres';
+}
+function toonBwf() {
+  if (bwfKeuze === 'adres') {
+    if (RIT.bwf.last) toonRit('bwf');
+    else $('bRes').innerHTML = '<div class="empty">Vul je ophaaladres en bestemming in en klik op “Bereken ritprijs”. Je ziet direct wat de rit kost.</div>';
+    return;
+  }
+  const r = CONFIG.bwfRoutes.find(x => x.id === bwfKeuze);
+  const w = wanneer('bDatum', 'bTijd');
+  const msg = `Hallo, ik wil graag de Bed & Wellness Flevoland shuttle boeken.\nRit: ${r.van} → ${r.naar} (vaste prijs ${eur0(r.prijs)})\n` +
+    ($('bNaam').value ? `Naam: ${$('bNaam').value}\n` : '') + (w ? `Wanneer: ${w}\n` : '') + `Personen: ${$('bPers').value}\n` +
+    ($('bVlucht').value ? `Vluchtnummer: ${$('bVlucht').value}\n` : '') + ($('bOpm').value ? `Opmerking: ${$('bOpm').value}` : '');
+  $('bRes').innerHTML = `
+    <span class="badge">Bed &amp; Wellness Flevoland shuttle</span>
+    <div class="price">${eur0(r.prijs)}</div>
+    <div class="sub">Vaste prijs per rit, inclusief btw</div>
+    <ul class="lines">
+      <li><span>Van</span><span>${r.van}</span></li>
+      <li><span>Naar</span><span>${r.naar}</span></li>
+      <li><span>Personen</span><span>${$('bPers').value}</span></li>
+    </ul>
+    <div class="note">Vaste prijs voor gasten van Bed &amp; Wellness Flevoland, tot 4 personen. Geen verrassingen onderweg.</div>
+    <a class="btn" id="waBwf" href="${waLink(msg.trim())}" target="_blank" rel="noopener">${waIcon} Boek je shuttle</a>`;
+}
+
+/* =====================================================================
+   Chauffeursmodus
+   ===================================================================== */
+function vulChauffeur() {
+  const T = CONFIG.tarieven;
+  const fill = (cbId, key) => {
+    const cb = $(cbId), t = T[key];
+    cb.checked = actief === key;
+    cb.nextElementSibling.querySelector('b').textContent = t.naam;
+    cb.nextElementSibling.querySelector('span').textContent = `${eur(t.instap)} instap + ${eur(t.perKm)} per km · minimaal ${eur(t.minimum)} per rit`;
+  };
+  fill('cStandaard', 'standaard'); fill('cKorting', 'korting');
+}
+function ververs() {
+  $('drvBar').hidden = !chauffeurModus;
+  $('drvTxt').textContent = `Chauffeursmodus · actief tarief: ${CONFIG.tarieven[actief].naam}`;
+  toonTaxi();
+  if (bwfKeuze === 'adres' && RIT.bwf.last) toonRit('bwf');
+}
+async function kies(key) {
+  const res = await saveActief(key);
+  vulChauffeur();
+  $('mStatus').style.color = res === 'gedeeld' ? 'var(--ok)' : 'var(--err)';
+  $('mStatus').textContent = res === 'gedeeld' ? `${CONFIG.tarieven[key].naam} staat aan voor alle gasten.`
+    : res === 'pin' ? 'Pincode niet (meer) geldig. Log uit en probeer opnieuw.'
+    : 'Opslaan is niet gelukt. Controleer je internetverbinding en probeer het opnieuw.';
+  ververs();
+}
+
+/* =====================================================================
+   Opstarten
+   ===================================================================== */
+function modus(m) {
+  const taxi = m === 'taxi';
+  $('modeTaxi').setAttribute('aria-pressed', taxi); $('modeBwf').setAttribute('aria-pressed', !taxi);
+  $('panelTaxi').hidden = !taxi; $('panelBwf').hidden = taxi;
+  if (!taxi) toonBwf();
+}
+(async function init() {
+  actief = await loadActief();
+
+  // snelkeuzes
+  document.querySelectorAll('.chips').forEach(box => {
+    const key = box.dataset.for;
+    CONFIG.snelkeuzes.forEach(s => {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.textContent = s.label;
+      b.addEventListener('click', () => {
+        $(key).value = s.tekst;
+        addr[key] = s.lat != null ? { lat: s.lat, lon: s.lon } : { lat: null, lon: null };
+      });
+      box.appendChild(b);
+    });
+  });
+
+  setupAutocomplete('van', 'van', 'suggVan');
+  setupAutocomplete('naar', 'naar', 'suggNaar');
+  setupAutocomplete('bvan', 'bvan', 'suggBvan');
+  setupAutocomplete('bnaar', 'bnaar', 'suggBnaar');
+  $('bcalc').addEventListener('click', () => berekenRit('bwf'));
+  ['bvan', 'bnaar'].forEach(id => $(id).addEventListener('keydown', e => { if (e.key === 'Enter' && $(id === 'bvan' ? 'suggBvan' : 'suggBnaar').hidden) berekenRit('bwf'); }));
+  $('calc').addEventListener('click', bereken);
+  ['van', 'naar'].forEach(id => $(id).addEventListener('keydown', e => { if (e.key === 'Enter' && $(id === 'van' ? 'suggVan' : 'suggNaar').hidden) bereken(); }));
+  ['tDatum', 'tTijd', 'tPers'].forEach(id => $(id).addEventListener('input', toonTaxi));
+  ['bNaam', 'bDatum', 'bTijd', 'bPers', 'bVlucht', 'bOpm'].forEach(id => $(id).addEventListener('input', toonBwf));
+  $('modeTaxi').addEventListener('click', () => modus('taxi'));
+  $('modeBwf').addEventListener('click', () => modus('bwf'));
+  bouwRoutes();
+
+  // chauffeursmodus: de link is alleen zichtbaar op het adres met #chauffeur erachter, en alleen als Supabase is gekoppeld
+  const toonLink = () => { $('chauffeurBtn').hidden = !(sb().url && location.hash === '#chauffeur'); };
+  toonLink(); window.addEventListener('hashchange', toonLink);
+  $('chauffeurBtn').addEventListener('click', () => {
+    $('ov').hidden = false; $('pinErr').textContent = '';
+    if (chauffeurModus) { $('mLogin').hidden = true; $('mPanel').hidden = false; $('mStatus').textContent = ''; vulChauffeur(); }
+    else { $('mLogin').hidden = false; $('mPanel').hidden = true; $('pin').value = ''; $('pin').focus(); }
+  });
+  const unlock = async () => {
+    const pin = $('pin').value;
+    $('pinErr').textContent = '';
+    if (!pin) return;
+    try {
+      const ok = await rpc('controleer_pin', { p_pin: pin });
+      if (ok === true) { chauffeurPin = pin; chauffeurModus = true; $('mLogin').hidden = true; $('mPanel').hidden = false; $('mStatus').textContent = ''; vulChauffeur(); ververs(); }
+      else $('pinErr').textContent = 'Onjuiste pincode.';
+    } catch (e) { $('pinErr').textContent = 'Kan de pincode nu niet controleren. Probeer het zo opnieuw.'; }
+  };
+  $('drvOut').addEventListener('click', () => { chauffeurPin = ''; chauffeurModus = false; $('ov').hidden = true; ververs(); });
+  $('pinOk').addEventListener('click', unlock);
+  $('pin').addEventListener('keydown', e => { if (e.key === 'Enter') unlock(); });
+  $('cStandaard').addEventListener('change', e => kies('standaard'));
+  $('cKorting').addEventListener('change', e => kies('korting'));
+  $('mClose').addEventListener('click', () => { $('ov').hidden = true; });
+  $('ov').addEventListener('click', e => { if (e.target === $('ov')) $('ov').hidden = true; });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') $('ov').hidden = true; });
+})();
+
+/* De pincode staat nergens in dit bestand: de controle gebeurt in Supabase (zie mbthere-supabase.sql). */
+</script>
+</body>
+</html>
