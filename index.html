@@ -68,7 +68,13 @@ footer{text-align:center;margin-top:26px;color:var(--muted);font-size:.8rem}
 footer button{appearance:none;background:none;border:0;color:var(--muted);font:inherit;text-decoration:underline;cursor:pointer;padding:4px}
 .ov{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:20px;z-index:50}
 .ov[hidden]{display:none}
-.modal{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:26px;max-width:460px;width:100%}
+.modal{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:26px;max-width:480px;width:100%;max-height:90vh;overflow:auto}
+.tarblock{margin-top:14px;padding:14px;border:1px solid var(--line);border-radius:12px}
+.tarblock>b{display:block;margin-bottom:2px}
+.row3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.row3 label{margin-top:8px;font-size:.72rem}
+.row3 input{padding:10px}
+.modal h3{font-family:'Cormorant Garamond',Georgia,serif;font-weight:600;font-size:1.35rem;margin:22px 0 0}
 .modal h2{font-family:'Cormorant Garamond',Georgia,serif;font-weight:600;margin:0 0 6px;font-size:1.7rem}
 .opt{display:flex;gap:12px;align-items:flex-start;padding:14px;border:1px solid var(--line);border-radius:12px;margin-top:10px;cursor:pointer}
 .opt input{width:22px;height:22px;margin:2px 0 0;accent-color:var(--gold);flex:none}
@@ -183,6 +189,11 @@ footer button{appearance:none;background:none;border:0;color:var(--muted);font:i
       <label class="opt"><input type="checkbox" id="cStandaard"><div><b></b><span></span></div></label>
       <label class="opt"><input type="checkbox" id="cKorting"><div><b></b><span></span></div></label>
       <div class="status" id="mStatus"></div>
+      <h3>Basistarieven instellen</h3>
+      <div class="hint">Bedragen inclusief btw. Prijs = instap + km × prijs per km, met een minimum per rit.</div>
+      <div id="tarGrid"></div>
+      <button class="btn" id="tarSave" type="button" style="margin-top:16px">Tarieven opslaan</button>
+      <div class="status" id="tarStatus"></div>
       <button class="btn ghost" id="mClose" type="button">Sluiten</button>
     </div>
   </div>
@@ -237,18 +248,30 @@ let actief = CONFIG.standaardActief;
 let chauffeurModus = false;
 
 /* ---------- actief tarief laden / bewaren ---------- */
+function pasTarievenToe(json) {
+  let obj;
+  try { obj = typeof json === 'string' ? JSON.parse(json) : json; } catch (e) { return; }
+  Object.keys(CONFIG.tarieven).forEach(k => {
+    const n = obj && obj[k]; if (!n) return;
+    ['instap', 'perKm', 'minimum'].forEach(f => { const v = Number(n[f]); if (isFinite(v) && v >= 0) CONFIG.tarieven[k][f] = v; });
+  });
+}
 async function loadActief() {
   const p = new URLSearchParams(location.search).get('tarief');
-  if (p && CONFIG.tarieven[p]) return p;
+  let gekozen = null;
   if (sb().url) {
     try {
-      const r = await fetch(`${sb().url}/rest/v1/mbthere_instellingen?sleutel=eq.actief_tarief&select=waarde`,
+      const r = await fetch(`${sb().url}/rest/v1/mbthere_instellingen?select=sleutel,waarde&sleutel=in.(actief_tarief,tarieven)`,
         { headers: { apikey: sb().anonKey, Authorization: `Bearer ${sb().anonKey}` } });
-      const j = await r.json();
-      if (j[0] && CONFIG.tarieven[j[0].waarde]) return j[0].waarde;
-    } catch (e) { /* val terug op standaard */ }
+      const rows = await r.json();
+      if (Array.isArray(rows)) rows.forEach(x => {
+        if (x.sleutel === 'tarieven') pasTarievenToe(x.waarde);
+        if (x.sleutel === 'actief_tarief' && CONFIG.tarieven[x.waarde]) gekozen = x.waarde;
+      });
+    } catch (e) { /* val terug op standaardwaarden */ }
   }
-  return CONFIG.standaardActief;
+  if (p && CONFIG.tarieven[p]) return p;
+  return gekozen || CONFIG.standaardActief;
 }
 let chauffeurPin = '';   // alleen in het geheugen, tijdens het openstaan van het venster
 const sb = () => CONFIG.supabase;
@@ -486,6 +509,32 @@ function vulChauffeur() {
   };
   fill('cStandaard', 'standaard'); fill('cKorting', 'korting');
 }
+const bedrag = (n) => n.toFixed(2).replace('.', ',');
+function renderTar() {
+  $('tarGrid').innerHTML = Object.keys(CONFIG.tarieven).map(k => {
+    const t = CONFIG.tarieven[k];
+    const veld = (f, lab) => `<div><label>${lab}</label><input type="text" inputmode="decimal" autocomplete="off" data-k="${k}" data-f="${f}" value="${bedrag(t[f])}"></div>`;
+    return `<div class="tarblock"><b>${t.naam}</b><div class="row3">${veld('instap', 'Instap (€)')}${veld('perKm', 'Per km (€)')}${veld('minimum', 'Minimum (€)')}</div></div>`;
+  }).join('');
+  $('tarStatus').textContent = '';
+}
+async function slaTarievenOp() {
+  const st = $('tarStatus'); st.style.color = 'var(--err)';
+  const obj = {}; let fout = '';
+  $('tarGrid').querySelectorAll('input').forEach(inp => {
+    const v = parseFloat(inp.value.trim().replace(',', '.'));
+    if (!isFinite(v) || v < 0 || v > 500) fout = 'Controleer de bedragen: gebruik getallen tussen 0 en 500.';
+    (obj[inp.dataset.k] = obj[inp.dataset.k] || {})[inp.dataset.f] = Math.round(v * 100) / 100;
+  });
+  if (fout) { st.textContent = fout; return; }
+  $('tarSave').disabled = true; st.style.color = 'var(--muted)'; st.textContent = 'Bezig met opslaan…';
+  try {
+    const res = await rpc('zet_tarieven', { p_pin: chauffeurPin, p_tarieven: JSON.stringify(obj) });
+    if (res === 'ok') { pasTarievenToe(obj); renderTar(); vulChauffeur(); ververs(); st.style.color = 'var(--ok)'; st.textContent = 'Tarieven opgeslagen voor alle gasten.'; }
+    else { st.style.color = 'var(--err)'; st.textContent = res === 'pin' ? 'Pincode niet (meer) geldig. Log uit en probeer opnieuw.' : 'Deze bedragen zijn niet toegestaan.'; }
+  } catch (e) { st.style.color = 'var(--err)'; st.textContent = 'Opslaan is niet gelukt. Voer eerst het SQL-bestand voor de tarieven uit in Supabase, of probeer het opnieuw.'; }
+  finally { $('tarSave').disabled = false; }
+}
 function ververs() {
   $('drvBar').hidden = !chauffeurModus;
   $('drvTxt').textContent = `Chauffeursmodus · actief tarief: ${CONFIG.tarieven[actief].naam}`;
@@ -546,7 +595,7 @@ function modus(m) {
   toonLink(); window.addEventListener('hashchange', toonLink);
   $('chauffeurBtn').addEventListener('click', () => {
     $('ov').hidden = false; $('pinErr').textContent = '';
-    if (chauffeurModus) { $('mLogin').hidden = true; $('mPanel').hidden = false; $('mStatus').textContent = ''; vulChauffeur(); }
+    if (chauffeurModus) { $('mLogin').hidden = true; $('mPanel').hidden = false; $('mStatus').textContent = ''; vulChauffeur(); renderTar(); }
     else { $('mLogin').hidden = false; $('mPanel').hidden = true; $('pin').value = ''; $('pin').focus(); }
   });
   const unlock = async () => {
@@ -555,10 +604,11 @@ function modus(m) {
     if (!pin) return;
     try {
       const ok = await rpc('controleer_pin', { p_pin: pin });
-      if (ok === true) { chauffeurPin = pin; chauffeurModus = true; $('mLogin').hidden = true; $('mPanel').hidden = false; $('mStatus').textContent = ''; vulChauffeur(); ververs(); }
+      if (ok === true) { chauffeurPin = pin; chauffeurModus = true; $('mLogin').hidden = true; $('mPanel').hidden = false; $('mStatus').textContent = ''; vulChauffeur(); renderTar(); ververs(); }
       else $('pinErr').textContent = 'Onjuiste pincode.';
     } catch (e) { $('pinErr').textContent = 'Kan de pincode nu niet controleren. Probeer het zo opnieuw.'; }
   };
+  $('tarSave').addEventListener('click', slaTarievenOp);
   $('drvOut').addEventListener('click', () => { chauffeurPin = ''; chauffeurModus = false; $('ov').hidden = true; ververs(); });
   $('pinOk').addEventListener('click', unlock);
   $('pin').addEventListener('keydown', e => { if (e.key === 'Enter') unlock(); });
